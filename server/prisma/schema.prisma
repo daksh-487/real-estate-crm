@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  AGENT
+}
+
+enum DealStage {
+  INQUIRY
+  SITE_VISIT
+  NEGOTIATION
+  AGREEMENT
+  REGISTRATION
+  CLOSED
+  LOST
+}
+
+enum PropertyType {
+  RESIDENTIAL
+  COMMERCIAL
+  INDUSTRIAL
+  LAND
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  UNDER_NEGOTIATION
+  SOLD
+  RENTED
+}
+
+enum PropertySubtype {
+  APARTMENT
+  VILLA
+  PLOT
+  OFFICE
+  SHOP
+  HOUSE
+  WAREHOUSE
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+}
+
+enum LeadSource {
+  WEBSITE
+  AD
+  CALL
+  REFERRAL
+  WALK_IN
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  NEGOTIATING
+  CLOSED
+  LOST
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  role          Role           @default(AGENT)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  listedProperties Property[]   @relation("AgentProperties")
+  deals         Deal[]         @relation("AgentDeals")
+  assignedLeads Lead[]         @relation("AgentLeads")
+  activities    Activity[]
+  notifications Notification[]
+}
+
+model Lead {
+  id              String       @id @default(uuid())
+  name            String
+  email           String?
+  phone           String?
+  budgetMin       Float?
+  budgetMax       Float?
+  source          LeadSource   @default(WEBSITE)
+  status          LeadStatus   @default(NEW)
+  propertyType    PropertyType @default(RESIDENTIAL)
+  notes           String?
+  assignedAgentId String?
+  assignedAgent   User?        @relation("AgentLeads", fields: [assignedAgentId], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model Client {
+  id           String   @id @default(uuid())
+  name         String
+  email        String?
+  phone        String?
+  assignedToId String?
+  deals        Deal[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Property {
+  id              String          @id @default(uuid())
+  title           String
+  description     String?
+  price           Float
+  status          PropertyStatus  @default(AVAILABLE)
+  type            PropertyType    @default(RESIDENTIAL)
+  subtype         PropertySubtype @default(APARTMENT)
+  bedrooms        Int?
+  bathrooms       Int?
+  area            Float?
+  address         String
+  city            String          @default("")
+  pincode         String?
+  latitude        Float?
+  longitude       Float?
+  amenities       String[]        @default([])
+  images          String[]        @default([])
+  listedByAgentId String?
+  listedByAgent   User?           @relation("AgentProperties", fields: [listedByAgentId], references: [id])
+  deals           Deal[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model Deal {
+  id                String    @id @default(uuid())
+  title             String
+  dealValue         Float
+  stage             DealStage @default(INQUIRY)
+  commissionPercent Float     @default(2)
+  commissionAmount  Float     @default(0)
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+  notes             String?
+  documents         String[]  @default([])
+  propertyId        String?
+  property          Property? @relation(fields: [propertyId], references: [id])
+  leadId            String?
+  clientId          String?
+  client            Client?   @relation(fields: [clientId], references: [id])
+  agentId           String?
+  agent             User?     @relation("AgentDeals", fields: [agentId], references: [id])
+  stageChangedAt    DateTime  @default(now())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Activity {
+  id                String       @id @default(uuid())
+  type              ActivityType
+  notes             String?
+  scheduledAt       DateTime?
+  userId            String
+  user              User         @relation(fields: [userId], references: [id])
+  relatedEntityType String?
+  relatedEntityId   String?
+  createdAt         DateTime     @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  message   String
+  isRead    Boolean  @default(false)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
